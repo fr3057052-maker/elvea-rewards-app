@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 
-Object.assign(process.env, { SHOP: 'elvea-test.myshopify.com', SHOPIFY_CLIENT_ID: 'id', SHOPIFY_CLIENT_SECRET: 'secret', APP_URL: 'http://localhost', STORE_URL: 'https://elvea.skin', DATABASE_URL: 'x', ADMIN_KEY: 'k'.repeat(24) });
+Object.assign(process.env, { SHOP: 'elvea-test.myshopify.com', SHOPIFY_CLIENT_ID: 'id', SHOPIFY_CLIENT_SECRET: 'secret', APP_URL: 'http://localhost', STORE_URL: 'https://elvea.skin', DATABASE_URL: 'x', ADMIN_KEY: `a+b/${'k'.repeat(24)}=` });
 const { openMemory } = await import('../src/db.js');
 const { makeCore } = await import('../src/core.js');
 const { makeApp } = await import('../src/app.js');
@@ -180,7 +180,7 @@ test('profile photo must be a small JPEG', async () => {
 test('admin needs the key, and the key leaves the address bar', async () => {
   assert.equal((await fetch(`${url}/admin/api/overview`)).status, 401);
   assert.equal((await fetch(`${url}/admin?key=wrong`)).status, 401);
-  const res = await fetch(`${url}/admin?key=${'k'.repeat(24)}`, { redirect: 'manual' });
+  const res = await fetch(`${url}/admin?key=a+b/${'k'.repeat(24)}=`, { redirect: 'manual' });
   assert.equal(res.headers.get('location'), '/admin');
   const cookie = res.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(`${url}/admin/api/overview`, { headers: { cookie } })).status, 200);
