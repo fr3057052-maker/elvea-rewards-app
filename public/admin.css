@@ -1,0 +1,62 @@
+:root{--ink:#1E2A3A;--gold:#D7B96E;--line:#ddd6ca}
+*{box-sizing:border-box}
+body{margin:0;font:400 1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#f7f4ee}
+header{background:var(--ink);color:#fff;padding:1rem clamp(1rem,3vw,2.5rem) 0}
+h1{font-size:1.3rem;margin:0 0 .7rem}
+h2{font-size:1.25rem;margin:0 0 .9rem}
+nav{display:flex;gap:.3rem;overflow-x:auto}
+nav button{border:0;border-radius:6px 6px 0 0;background:none;color:#fff;white-space:nowrap}
+nav button:hover{background:rgb(255 255 255/.12)}
+nav [aria-current]{background:#f7f4ee!important;color:var(--ink)}
+main{padding:1.5rem clamp(1rem,3vw,2.5rem) 5rem;max-width:1360px}
+section{background:#fff;border:1px solid var(--line);border-radius:8px;padding:1.3rem;margin-bottom:1.3rem}
+.narrow{max-width:640px}
+button{font:inherit;font-weight:600;min-height:2.6rem;padding:.4rem 1rem;border-radius:6px;border:1px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{background:#f3ede3}
+.go{background:var(--ink);color:#fff}.go:hover{background:#33435a}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid #2f6fd0;outline-offset:2px}
+input{font:inherit;min-height:2.6rem;padding:.4rem .7rem;border:1px solid #7d8a94;border-radius:6px;width:100%;background:#fff;color:inherit}
+input[type=checkbox],input[type=radio]{width:1.1rem;height:1.1rem;min-height:0;vertical-align:-.15em;accent-color:var(--ink)}
+.num{width:8.5rem}
+.inline{display:grid;grid-template-columns:1.5fr 1fr auto;gap:1rem;align-items:end}
+.stack{display:grid;gap:1.1rem}.stack .go{justify-self:start}
+.field span,legend{display:block;font-weight:600;margin-bottom:.25rem}
+fieldset{border:0;padding:0;margin:0}
+.check{display:block;padding:.3rem 0}
+small{display:block;font-size:.9rem;color:#4a5866}
+.hint{margin:.9rem 0 0;color:#4a5866}.bar+.hint{margin:0 0 1rem}
+.bar{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center;margin-bottom:1rem}.bar h2{margin:0}.bar input{width:min(280px,100%)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:.92rem;padding:.4rem .9rem .4rem 0;white-space:nowrap}
+td{padding:.7rem .9rem .7rem 0;border-top:1px solid var(--line);vertical-align:middle}
+td img{object-fit:cover;border-radius:4px;display:block}
+td input:not(.num,[type=checkbox]){min-width:200px}
+.scroll+h2{margin-top:2rem}
+.off{opacity:.6}
+.medal{font-size:1.6rem;line-height:1}
+code{font:600 1rem ui-monospace,Menlo,Consolas,monospace}
+.warn{color:#a3300f}
+.pair{display:flex;gap:.5rem}.pair button{white-space:nowrap}
+.empty{margin:.5rem 0}
+dialog{border:0;border-radius:10px;padding:1.4rem;width:min(460px,100vw - 1.5rem);color:var(--ink)}
+dialog::backdrop{background:rgb(20 28 40/.55)}
+hr{border:0;border-top:1px solid var(--line);margin:1.4rem 0}
+#toast{position:fixed;left:50%;bottom:1.3rem;transform:translate(-50%,400%);background:var(--ink);color:#fff;padding:.8rem 1.3rem;border-radius:8px;margin:0;max-width:min(620px,92vw);width:max-content;visibility:hidden;transition:transform .25s,visibility 0s .25s}
+#toast.on{transform:translate(-50%,0);visibility:visible;transition-delay:0s}#toast.bad{background:#8f2a0d}
+@media(max-width:760px){
+  .inline{grid-template-columns:1fr}
+  main{padding-top:1rem}section{padding:1rem}
+  button{min-height:2.75rem}.bar input{width:100%}
+  thead{display:none}
+  table,tbody{display:block}
+  tr{display:block;border-top:1px solid var(--line);padding:.9rem 0}tbody tr:first-child{border-top:0;padding-top:0}
+  td{display:flex;justify-content:space-between;align-items:center;gap:1rem;border:0;padding:.3rem 0;text-align:right;overflow-wrap:anywhere}
+  td::before{content:attr(data-label);font-weight:600;text-align:left;flex:none}
+  td:not([data-label])::before,td[data-label=""]::before{display:none}
+  td[data-label=""]{display:block;text-align:left}
+  td[data-label=""] button{width:100%}td[data-label=""]:empty,td[data-label=""]:has(>img){display:none}
+  .pair button{flex:1}td input:not(.num,[type=checkbox]){min-width:0}td .num{width:9rem}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
