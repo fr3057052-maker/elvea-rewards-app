@@ -46,7 +46,7 @@ Dev Dashboard mein app > **Versions > Create version**:
 
 ## 4. Admin dashboard
 
-Render mein **elvea-rewards > Environment** se `ADMIN_KEY` copy karein, phir `APP_URL/admin?key=ADMIN_KEY` kholein. Yeh key password hai, kisi ko na dein.
+Render mein **elvea-rewards-app-1 > Environment** se `ADMIN_KEY` copy karein, phir `APP_URL/admin?key=ADMIN_KEY` kholein. Yeh key password hai, kisi ko na dein.
 
 ## 5. Check karein
 

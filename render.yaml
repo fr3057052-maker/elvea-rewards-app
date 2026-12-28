@@ -1,19 +1,17 @@
 # yaml-language-server: $schema=https://render.com/schema/render.yaml.json
-# Render makes the database and the server from this file. Only the two Shopify values are typed in by hand.
+# Plans are left out on purpose: Render keeps the plan chosen in its dashboard, and picks its smallest paid plan for anything new.
 databases:
   - name: elvea-rewards-db
-    plan: 0.1c-256mb
-    region: singapore
-    databaseName: elvea_rewards
-    user: elvea_rewards
+    region: ohio
     ipAllowList: [] # only the app itself can reach the database
 
 services:
   - type: web
-    name: elvea-rewards
+    name: elvea-rewards-app-1
     runtime: node
-    plan: 0.5c-512mb
-    region: singapore
+    region: ohio
+    repo: https://github.com/fr3057052-maker/elvea-rewards-app
+    branch: main
     buildCommand: npm install --omit=dev
     startCommand: npm start
     healthCheckPath: /health
