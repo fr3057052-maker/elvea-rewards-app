@@ -72,7 +72,8 @@ export const makeApp = (core, shopify) => {
     if (req.query.key !== undefined) {
       const seen = (tries.get(req.ip) || []).filter((t) => t > Date.now() - 900000);
       if (seen.length >= 10) return res.status(429).type('text').send('Bohat zyada ghalat koshishein. 15 minute baad dobara try karein.');
-      if (!same(req.query.key, config.adminKey)) {
+      // A plus sign in a link arrives as a space.
+      if (!same(String(req.query.key).replaceAll(' ', '+'), config.adminKey)) {
         tries.set(req.ip, [...seen, Date.now()]);
         return res.status(401).type('text').send('Yeh admin key sahi nahi hai.');
       }

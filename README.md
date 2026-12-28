@@ -9,7 +9,7 @@ Yeh app aap ke apne server par chalti hai aur Shopify se judti hai. Aik baar set
 
 Agar store par is app ka pehla version laga hai:
 
-1. Neeche ke step 1 (database) aur step 4 (server ki settings) pehle mukammal karein. `DATABASE_URL`, `ADMIN_KEY` aur `APP_URL` naye hain. `SHOPIFY_STORE_DOMAIN` ka purana naam bhi chalta hai.
+1. Neeche ka step 2 pehle mukammal karein. Purane server par hi chalana ho to `DATABASE_URL` aur `ADMIN_KEY` wahan add karein. `SHOPIFY_STORE_DOMAIN` ka purana naam bhi chalta hai.
 2. Nayi app deploy karein. `/setup/register-webhooks` ab nahi chahiye, webhooks app khud banati hai aur purane hata deti hai.
 3. Dev Dashboard mein naya version banayein: step 3 wale **scopes** aur **Protected customer data**. Release ke baad Shopify admin mein app khol kar naye scopes manzoor karein.
 4. App proxy ka purana URL (`APP_URL/apps/rewards`) bhi chalta hai.
@@ -17,42 +17,36 @@ Agar store par is app ka pehla version laga hai:
 
 Pehla version order **bhejne** par points deta tha. Yeh version **payment** par deta hai. Jo orders update se pehle bheje gaye lekin abhi paid nahi hue, un ke points purani app de chuki hai. Unhein paid karne par points do baar ho sakte hain, is liye history dekh kar admin se theek karein.
 
-## 1. Database
+## 1. Shopify app
 
-Kisi bhi Postgres service (jaise Neon ya Supabase) par database banayein aur connection string copy karein. Tables app khud banati hai.
+1. Shopify admin mein **Settings > Apps > Develop apps > Build apps in Dev Dashboard** kholein, phir **Create app**. Agar app pehle se bani hai to wohi kholein.
+2. App ki **Settings** se **Client ID** aur **Client secret** copy karein.
 
-## 2. Server
+## 2. Server aur database, aik saath
 
-1. Is folder ko GitHub ki **private** repository mein daalein.
-2. Render par **New > Blueprint** se woh repository chunein. `render.yaml` baqi settings laga deta hai. Koi bhi Node 20.12+ hosting chalegi.
-3. Jo address milay, jaise `https://elvea-rewards.onrender.com`, woh `APP_URL` hai.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/fr3057052-maker/elvea-rewards-app)
 
-Aisa plan lein jo sota na ho. Server band ho to Shopify order ki khabar thori der dobara bhejta hai, phir chhor deta hai.
+1. Button dabayein aur GitHub se login karein. Render database aur server dono khud banata hai (`render.yaml`).
+2. Sirf `SHOPIFY_CLIENT_ID` aur `SHOPIFY_CLIENT_SECRET` bharein. `DATABASE_URL`, `ADMIN_KEY`, `SHOP` aur app ka address khud set hote hain.
+3. Kharcha dekh kar **Deploy Blueprint** (ya Apply) dabayein.
+4. Server **Live** ho jaye to us ka address copy karein. Yehi neeche `APP_URL` hai.
 
-## 3. Shopify app
+Koi aur hosting ho to `.env.example` ke sab khaane khud bharein. Node 20.12+ aur Postgres chahiye.
 
-1. Shopify **Dev Dashboard** kholein (`dev.shopify.com`) aur **Create app** karein. App usi organization mein ho jis mein store hai.
-2. **App URL**: `APP_URL/admin`
-3. **Scopes**: `read_customers,read_orders,read_products,read_discounts,write_discounts,write_app_proxy`
-4. **App proxy**: prefix `apps`, subpath `rewards`, URL `APP_URL/proxy`
-5. **Webhooks API version**: `2026-10`
-6. Version release karein, phir app ko apne store par **install** karein.
-7. App ki API access settings mein **Protected customer data** on karein: customer data, name, email, phone, address. Is ke baghair orders ki khabar nahi aati.
-8. **Settings** se Client ID aur Client secret copy karein.
+## 3. Shopify app ko server se jorein
 
-## 4. Server ki settings
+Dev Dashboard mein app > **Versions > Create version**:
 
-| Naam | Kya likhna hai |
-|---|---|
-| `SHOP` | `aap-ka-store.myshopify.com` |
-| `SHOPIFY_CLIENT_ID` | Dev Dashboard se |
-| `SHOPIFY_CLIENT_SECRET` | Dev Dashboard se. Kisi ko na dein |
-| `APP_URL` | Server ka address, aakhir mein `/` ke baghair |
-| `STORE_URL` | `https://elvea.skin` |
-| `DATABASE_URL` | Postgres connection string |
-| `ADMIN_KEY` | Kam az kam 24 random characters. Yeh admin ka password hai |
+1. **App URL**: `APP_URL/admin`
+2. **Scopes**: `read_customers,read_orders,read_products,read_discounts,write_discounts,write_app_proxy`
+3. **App proxy**: prefix `apps`, subpath `rewards`, URL `APP_URL/proxy`
+4. **Webhooks API version**: `2026-10`
+5. **Release**, phir app ko store par **Install** karein. App pehle se lagi ho to Shopify admin mein app khol kar naye scopes manzoor karein.
+6. App ki API access settings mein **Protected customer data** on karein: customer data, name, email, phone, address. Is ke baghair orders ki khabar nahi aati.
 
-Save karke server dobara chalayein.
+## 4. Admin dashboard
+
+Render mein **elvea-rewards > Environment** se `ADMIN_KEY` copy karein, phir `APP_URL/admin?key=ADMIN_KEY` kholein. Yeh key password hai, kisi ko na dein.
 
 ## 5. Check karein
 
