@@ -1,0 +1,6 @@
+<link rel="stylesheet" href="__BASE__/rewards.css?v=__V__">
+<div class="er" id="elvea-rewards" data-base="__BASE__" data-login="{% if customer %}{% else %}{{ routes.storefront_login_url | default: routes.account_login_url | escape }}{% endif %}" data-shop="{{ routes.all_products_collection_url | escape }}">
+  <p class="er-wait" role="status">Elvea Rewards khul raha hai&hellip;</p>
+</div>
+<noscript><p>Is page ke liye JavaScript on karein.</p></noscript>
+<script src="__BASE__/rewards.js?v=__V__" defer></script>
