@@ -24,6 +24,20 @@ export const proxyParams = (search) => {
   return { customerId: params.get('logged_in_customer_id') || '', prefix: params.get('path_prefix') || '/apps/rewards' };
 };
 
+// Shopify admin vouches for the staff member with a signed token that lives one minute.
+// Checkout and customer pages get tokens with the same signature, so the issuer must be exactly this store's admin.
+export const adminToken = (header) => {
+  const jwt = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(header || '');
+  if (!jwt || !config.clientSecret) return false;
+  try {
+    const part = (i) => JSON.parse(Buffer.from(jwt[i], 'base64url').toString('utf8'));
+    if (part(1).alg !== 'HS256') return false;
+    if (!same(createHmac('sha256', config.clientSecret).update(`${jwt[1]}.${jwt[2]}`).digest('base64url'), jwt[3])) return false;
+    const claims = part(2), now = Date.now() / 1000, store = `https://${config.shop}`;
+    return claims.exp > now - 10 && claims.nbf < now + 10 && claims.aud === config.clientId && claims.dest === store && claims.iss === `${store}/admin`;
+  } catch { return false; }
+};
+
 export const makeShopify = (doFetch = fetch) => {
   let token = null, expires = 0;
   const getToken = async () => {

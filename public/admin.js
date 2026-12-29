@@ -1,6 +1,7 @@
 const main = document.getElementById('main'), tabs = document.getElementById('tabs'), toast = document.getElementById('toast');
 const num = (n) => Number(n).toLocaleString('en-PK');
 const day = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const inShopify = Boolean(document.querySelector('meta[name=shopify-api-key]'));
 let data, tab = 'members', find = '';
 
 // Builds elements. Customer text goes in as text, never as HTML.
@@ -19,11 +20,24 @@ const el = (tag, props = {}, ...kids) => {
 };
 const say = (text, bad) => { toast.textContent = text; toast.className = bad ? 'on bad' : 'on'; clearTimeout(say.t); say.t = setTimeout(() => { toast.className = ''; }, bad ? 9000 : 4000); };
 const api = async (path, body) => {
-  const res = await fetch(`/admin/api${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const headers = body ? { 'Content-Type': 'application/json' } : {};
+  if (inShopify) {
+    if (!window.shopify?.idToken) throw new Error('Shopify se rabta nahi hua. Ad blocker band karke page refresh karein.');
+    headers.Authorization = `Bearer ${await window.shopify.idToken()}`;
+  }
+  const res = await fetch(`/admin/api${path}`, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || 'Server se jawab nahi aaya. Dobara koshish karein.');
   return out;
 };
+// The browser's own confirm box does not open inside Shopify admin.
+const ask = (text) => new Promise((done) => {
+  const d = el('dialog', { 'aria-label': text }, el('p.ask', {}, text), el('div.pair', {},
+    el('button.go', { type: 'button', onclick: () => d.close('yes') }, 'Haan'), el('button', { type: 'button', onclick: () => d.close('no') }, 'Nahi')));
+  d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'yes'); });
+  document.body.append(d);
+  d.showModal();
+});
 const run = async (button, path, body, done) => {
   if (button) button.disabled = true;
   try {
@@ -74,8 +88,8 @@ const views = {
       el('section', {}, el('h2', {}, 'Pending Redemptions'),
         table(['Inaam', 'Customer', 'Phone aur address', 'Points', 'Request', ''], open.map((r) => el('tr', {},
           td(el('strong', {}, r.title)), who(r), td(el('div', {}, r.phone, el('small', {}, r.address))), td(num(r.points)), td(day(r.created_at)),
-          td(el('div.pair', {}, el('button.go', { type: 'button', onclick: (e) => confirm(`"${r.title}" customer ko mil gaya?`) && run(e.target, `/redemptions/${r.id}`, { fulfilled: true }, 'Mark Fulfilled ho gaya') }, 'Mark Fulfilled'),
-            el('button', { type: 'button', onclick: (e) => confirm(r.spent ? `Request reject karein? ${num(r.spent)} points customer ko wapas mil jayenge.` : 'Request reject karein?') && run(e.target, `/redemptions/${r.id}`, { fulfilled: false }, 'Request reject ho gayi') }, 'Reject'))))),
+          td(el('div.pair', {}, el('button.go', { type: 'button', onclick: async (e) => (await ask(`"${r.title}" customer ko mil gaya?`)) && run(e.target, `/redemptions/${r.id}`, { fulfilled: true }, 'Mark Fulfilled ho gaya') }, 'Mark Fulfilled'),
+            el('button', { type: 'button', onclick: async (e) => (await ask(r.spent ? `Request reject karein? ${num(r.spent)} points customer ko wapas mil jayenge.` : 'Request reject karein?')) && run(e.target, `/redemptions/${r.id}`, { fulfilled: false }, 'Request reject ho gayi') }, 'Reject'))))),
         'Koi request pending nahi.')),
       el('section', {}, el('h2', {}, 'Purani requests'), table(['Inaam', 'Customer', 'Points', 'Natija', 'Tareekh'], closed.map((r) => el('tr', {}, td(r.title), who(r), td(num(r.points)), td(r.status === 'fulfilled' ? 'Fulfilled' : 'Rejected'), td(day(r.closed_at)))), 'Abhi kuch nahi.')),
     ];
@@ -95,7 +109,7 @@ const views = {
       const active = el('input', { type: 'checkbox', checked: t.active !== false });
       return el('tr', {}, td(points), td(title), td(el('label.check', {}, active, ' Dikhayein')),
         td(el('div.pair', {}, el('button.go', { type: 'button', onclick: (e) => run(e.target, '/tiers', { id: t.id, points: points.value, title: title.value, active: active.checked }, t.id ? 'Inaam save ho gaya' : 'Naya inaam add ho gaya') }, t.id ? 'Save' : 'Add karein'),
-          t.id ? el('button', { type: 'button', onclick: (e) => confirm(`"${t.title}" delete karein? Yeh wapas nahi aayega.`) && run(e.target, `/tiers/${t.id}/delete`, {}, 'Inaam delete ho gaya') }, 'Delete') : null)));
+          t.id ? el('button', { type: 'button', onclick: async (e) => (await ask(`"${t.title}" delete karein? Yeh wapas nahi aayega.`)) && run(e.target, `/tiers/${t.id}/delete`, {}, 'Inaam delete ho gaya') }, 'Delete') : null)));
     };
     return [el('section', {}, el('h2', {}, 'Points aur inaam'), table(['Points', 'Inaam', '', ''], data.tiers.map(row), 'Koi inaam nahi. Neeche se add karein.'), el('h2', {}, 'Naya inaam'), table(['Points', 'Inaam', '', ''], [row({})]))];
   },

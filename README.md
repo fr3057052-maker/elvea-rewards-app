@@ -46,7 +46,9 @@ Dev Dashboard mein app > **Versions > Create version**:
 
 ## 4. Admin dashboard
 
-Render mein **elvea-rewards-app-1 > Environment** se `ADMIN_KEY` copy karein, phir `APP_URL/admin?key=ADMIN_KEY` kholein. Yeh key password hai, kisi ko na dein.
+**Asaan tareeqa:** Shopify admin mein **Apps > Elvea Rewards** kholein. Dashboard wahin khulta hai aur key nahi chahiye. Shopify ke jis staff ko is app ka access hai, woh dashboard dekh aur badal sakta hai.
+
+**Shopify ke baghair:** Render mein **elvea-rewards-app-1 > Environment** se `ADMIN_KEY` copy karein, phir `APP_URL/admin?key=ADMIN_KEY` kholein. Yeh key password hai, kisi ko na dein.
 
 ## 5. Check karein
 
