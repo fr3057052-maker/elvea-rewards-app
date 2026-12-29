@@ -19,12 +19,15 @@
     node.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
     return node;
   };
-  const api = async (path, body) => {
+  // Reading is tried again by itself when the store or the network is busy. Sending is not, so nothing happens twice.
+  const api = async (path, body, left = body ? 0 : 2) => {
+    const again = async () => { await new Promise((r) => setTimeout(r, left === 2 ? 700 : 2000)); return api(path, body, left - 1); };
     let res;
     try {
       res = await fetch(`${base}/api${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
-    } catch { throw new Error('Internet check karein aur dobara koshish karein.'); }
+    } catch { if (left) return again(); throw new Error('Internet check karein aur dobara koshish karein.'); }
     const data = await res.json().catch(() => ({}));
+    if (left && (res.status === 429 || res.status >= 500 || (res.status !== 401 && !res.ok && !data.error))) return again();
     if (!res.ok) throw Object.assign(new Error(data.error || 'Kuch masla hua. Dobara koshish karein.'), { status: res.status });
     return data;
   };
@@ -237,7 +240,7 @@
       me = await api('/me');
       if (me.member) draw(); else app.replaceChildren(outside(null));
     } catch (e) {
-      if (e.status === 401) app.replaceChildren(outside(app.dataset.login || '/account/login'));
+      if (e.status === 401 || app.dataset.login) app.replaceChildren(outside(app.dataset.login || '/account/login'));
       else app.replaceChildren(el('div.er-out', {}, el('p.er-error', { role: 'alert' }, e.message), el('button.er-btn', { type: 'button', onclick: load }, 'Dobara koshish karein')));
     }
   };
