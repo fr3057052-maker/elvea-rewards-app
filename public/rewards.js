@@ -180,8 +180,12 @@
   const outside = (login) => el('div.er-out', {},
     el('h1', {}, 'Elvea Rewards'),
     el('p', {}, login
-      ? 'Apna code, points aur inaam dekhne ke liye log in karein. Wohi email istemal karein jis se order kiya tha.'
+      ? 'Apna code, points aur inaam dekhne ke liye log in karein. Password ki zaroorat nahi.'
       : 'Aap ka account abhi member nahi hai. Koi bhi aik Elvéa product khareedein. Payment confirm hote hi aap ka code yahan aa jayega.'),
+    login ? el('ol.er-how', {},
+      el('li', {}, 'Neeche "Log in karein" dabayein.'),
+      el('li', {}, el('strong', {}, 'Email'), ' ke khaane mein wohi email likhein jis se order kiya tha, phir teer (→) dabayein.'),
+      el('li', {}, 'Aap ki email par aik code aayega. Woh code likh dein.')) : null,
     login ? el('a.er-btn', { href: login }, 'Log in karein') : el('a.er-btn', { href: app.dataset.shop }, 'Products dekhein'),
     me && me.tiers ? tierList(me.tiers, false) : null);
   const tierList = (tiers, mine) => el('ol.er-tiers', {}, tiers.map((t) => {
