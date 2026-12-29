@@ -39,6 +39,7 @@ td input:not(.num,[type=checkbox]){min-width:200px}
 code{font:600 1rem ui-monospace,Menlo,Consolas,monospace}
 .warn{color:#a3300f}
 .pair{display:flex;gap:.5rem}.pair button{white-space:nowrap}
+.ask{margin:0 0 1.2rem}
 .empty{margin:.5rem 0}
 dialog{border:0;border-radius:10px;padding:1.4rem;width:min(460px,100vw - 1.5rem);color:var(--ink)}
 dialog::backdrop{background:rgb(20 28 40/.55)}

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { UserError } from './core.js';
-import { proxyParams, same, validWebhook } from './shopify.js';
+import { adminToken, proxyParams, same, validWebhook } from './shopify.js';
 
 const raw = (name) => readFileSync(fileURLToPath(new URL(`../public/${name}`, import.meta.url)));
 const file = (name) => raw(name).toString('utf8');
@@ -66,6 +66,16 @@ export const makeApp = (core, shopify) => {
     return until > Date.now() && same(sign(until), value);
   };
   const tries = new Map();
+  /* Inside Shopify admin the page is framed and cookies are blocked. This page holds no data: every request it makes carries Shopify's token. */
+  const framed = (req) => req.query.key === undefined && (req.query.embedded === '1' || req.query.host !== undefined || req.get('sec-fetch-dest') === 'iframe');
+  const framedPage = () => file('admin.html').replace('<title>', `<meta name="shopify-api-key" content="${config.clientId.replace(/[^\w-]/g, '')}">\n    <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>\n    <title>`);
+  app.get('/admin', (req, res, next) => {
+    if (!framed(req)) return next();
+    res.set({ 'Cache-Control': 'no-store',
+      'Content-Security-Policy': `default-src 'none'; script-src 'self' https://cdn.shopify.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.shopify.com; connect-src 'self' https://*.shopify.com https://*.shopifysvc.com; form-action 'self'; base-uri 'none'; frame-ancestors https://${config.shop} https://admin.shopify.com` });
+    res.type('html').send(framedPage());
+  });
+  app.get('/', (req, res) => { const i = req.originalUrl.indexOf('?'); res.redirect(`/admin${i < 0 ? '' : req.originalUrl.slice(i)}`); });
   app.get('/admin', (req, res) => {
     res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
       'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cdn.shopify.com; connect-src 'self'; form-action 'self'; base-uri 'none'" });
@@ -89,7 +99,8 @@ export const makeApp = (core, shopify) => {
   const admin = express.Router();
   admin.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (!signedIn(req)) return res.status(401).json({ error: 'Session khatam ho gaya. Admin link dobara kholein.' });
+    const token = req.get('authorization');
+    if (token ? !adminToken(token) : !signedIn(req)) return res.status(401).json({ error: token ? 'Shopify se tasdeeq nahi hui. Page refresh karein.' : 'Session khatam ho gaya. Admin link dobara kholein.' });
     if (req.method !== 'GET' && !req.is('application/json')) return res.sendStatus(415);
     next();
   }, express.json({ limit: '100kb' }));

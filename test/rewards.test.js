@@ -186,6 +186,27 @@ test('admin needs the key, and the key leaves the address bar', async () => {
   assert.equal((await fetch(`${url}/admin/api/overview`, { headers: { cookie } })).status, 200);
   assert.equal((await fetch(`${url}/admin/api/overview`, { headers: { cookie: `${cookie}x` } })).status, 401);
 });
+test('the dashboard opens inside Shopify admin with Shopify\'s token only', async () => {
+  const shop = 'https://elvea-test.myshopify.com', now = Math.floor(Date.now() / 1000);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const jwt = (claims = {}, secret = 'secret', alg = 'HS256') => {
+    const body = `${b64({ alg, typ: 'JWT' })}.${b64({ iss: `${shop}/admin`, dest: shop, aud: 'id', sub: '1', exp: now + 60, nbf: now, iat: now, ...claims })}`;
+    return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
+  };
+  const status = async (token) => (await fetch(`${url}/admin/api/overview`, { headers: { authorization: `Bearer ${token}` } })).status;
+  assert.equal(await status(jwt()), 200);
+  for (const bad of [jwt({}, 'other'), jwt({ exp: now - 60 }), jwt({ nbf: now + 600 }), jwt({ aud: 'x' }), jwt({ exp: undefined }), jwt({ nbf: undefined }), jwt({}, 'secret', 'none'),
+    jwt({ iss: shop }), jwt({ iss: 'https://shopify.com/authentication/1' }), jwt({ dest: 'https://evil.myshopify.com', iss: 'https://evil.myshopify.com/admin' }), `${jwt()}x`, 'a.b.c', '']) assert.equal(await status(bad), 401);
+  const page = await fetch(`${url}/admin?embedded=1&host=abc&shop=elvea-test.myshopify.com`);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('x-frame-options'), null);
+  assert.match(page.headers.get('content-security-policy'), /frame-ancestors https:\/\/elvea-test\.myshopify\.com https:\/\/admin\.shopify\.com$/);
+  assert.match(await page.text(), /shopify-api-key" content="id"[\s\S]*app-bridge\.js[\s\S]*admin\.js/);
+  const plain = await fetch(`${url}/admin`);
+  assert.equal(plain.status, 401);
+  assert.equal(plain.headers.get('x-frame-options'), 'DENY');
+  assert.equal((await fetch(`${url}/?embedded=1&host=a`, { redirect: 'manual' })).headers.get('location'), '/admin?embedded=1&host=a');
+});
 test('Shopify calls use a fresh token and report refusals', async () => {
   const calls = [];
   const api = makeShopify(async (u, o) => {
