@@ -17,7 +17,8 @@
 .er-btn.er-line{background:none;border-color:var(--ink);color:var(--ink)!important}
 .er-link{background:none;border:0;padding:5.6px 0;min-height:44px;text-decoration:underline;text-underline-offset:.25em;text-align:left}
 .er-wait{text-align:center;padding:80px 0}
-.er-out{max-width:640px;margin:32px auto}.er-out>*+*{margin-top:19.2px}.er-out .er-tiers{margin-top:40px}
+.er .er-how{list-style:decimal;padding-left:22px}.er-how li+li{margin-top:8px}.er-how li{padding-left:4px}
+.er-out{max-width:640px;margin:32px auto}.er .er-out>*+*{margin-top:18px}.er .er-out>.er-tiers{margin-top:40px}
 .er-head{display:grid;grid-template-columns:auto 1fr auto;gap:19.2px;align-items:center}
 .er-face{display:grid;place-items:center;border-radius:50%;background:var(--mist);object-fit:cover;font-family:Marcellus,serif}
 .er-mid{width:92px;height:92px;font-size:41.6px}.er-big{width:130px;height:130px;font-size:54.4px}
