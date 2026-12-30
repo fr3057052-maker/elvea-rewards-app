@@ -50,14 +50,14 @@ export const makeApp = (core, shopify) => {
     const found = await core.shared(req.params.code.replace(/\.jpg$/, ''));
     if (wantsPhoto) {
       if (!found) return res.sendStatus(404);
-      return res.set('Cache-Control', 'public, max-age=3600').type('image/jpeg').send(await found.image('wide'));
+      return res.set('Cache-Control', 'public, max-age=3600').type('image/jpeg').send(await found.image());
     }
     if (!found) return res.redirect(`${config.storeUrl}/`);
     const go = `/discount/${encodeURIComponent(found.code)}?redirect=/`;
     const title = found.name ? `${found.name} ki taraf se ${found.percent}% extra off` : `Elvéa par ${found.percent}% extra off`;
     const about = `Elvéa Skincare par code ${found.code} lagayein.`;
     const meta = [['og:type', 'website'], ['og:site_name', 'Elvéa Skincare'], ['og:title', title], ['og:description', about], ['og:url', `${config.storeUrl}/apps/rewards/s/${encodeURIComponent(found.code)}`],
-      ['og:image', found.photo], ['og:image:secure_url', found.photo], ['og:image:type', 'image/jpeg'], ['og:image:width', '1200'], ['og:image:height', '630'], ['og:image:alt', `${title}. Code ${found.code}`]]
+      ['og:image', found.photo], ['og:image:secure_url', found.photo], ['og:image:type', 'image/jpeg'], ['og:image:width', '1080'], ['og:image:height', '1080'], ['og:image:alt', `${title}. Code ${found.code}`]]
       .map(([k, v]) => `<meta property="${k}" content="${safe(v)}">`).join('');
     res.set('Cache-Control', 'public, max-age=300').type('html').send(`<!doctype html><html lang="ur-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(title)}</title><meta name="description" content="${safe(about)}"><meta name="robots" content="noindex">${meta}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${safe(found.photo)}"><script>location.replace(${JSON.stringify(go)})</script><noscript><meta http-equiv="refresh" content="0;url=${safe(go)}"></noscript></head><body style="font-family:sans-serif;text-align:center;padding:40px 20px"><p><a href="${safe(go)}">Elvéa Skincare kholein</a></p></body></html>`);
   });
