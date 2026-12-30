@@ -208,7 +208,7 @@
         el('p', {}, `Dost ko ${me.percent}% extra off milta hai. Us ki payment confirm hone par aap ko points milte hain.`),
         el('h2', {}, 'Social media par share karein'),
         el('div.er-post', {},
-          el('img', { src: photo(), width: 1200, height: 630, alt: `Share hone wali photo: Elvéa ke products, aap ka naam aur code ${m.code}` }),
+          el('img', { src: photo(), width: 1080, height: 1080, alt: `Share hone wali photo: Elvéa ke products, aap ka naam aur code ${m.code}` }),
           el('div', {},
             el('p', {}, 'Link jahan bhi share karein, yeh photo saath jati hai.'),
             m.avatar ? null : el('button.er-link', { type: 'button', onclick: editProfile }, 'Is mein apni photo lagayein'),

@@ -264,6 +264,8 @@ test('a shared link carries the member photo and leads to the discount', async (
   assert.equal(img.headers.get('content-type'), 'image/jpeg');
   const bytes = Buffer.from(await img.arrayBuffer());
   assert.ok(bytes[0] === 0xff && bytes.length > 20000 && bytes.length < 600000);
+  const at = bytes.indexOf(Buffer.from([0xff, 0xc0]));
+  assert.deepEqual([bytes.readUInt16BE(at + 5), bytes.readUInt16BE(at + 7)], [1080, 1080]);
   assert.equal((await proxied('/s/NOPE123.jpg', '')).status, 404);
   assert.equal((await fetch(`${url}/proxy/s/${code}.jpg`)).status, 401);
   assert.equal((await proxied('/api/card.jpg', '')).status, 401);

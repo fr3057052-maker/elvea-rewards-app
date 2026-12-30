@@ -161,7 +161,7 @@ export const makeCore = (db, shopify, mailer = { ready: false }) => {
     await db.query('insert into events(id,topic,payload) values($1,$2,$3::jsonb) on conflict do nothing', [id, topic, JSON.stringify(payload)]);
   };
   /* Welcome emails. Each one is claimed first, so it cannot go out twice. */
-  const cardVersion = (m, percent) => createHash('sha256').update([m.name, m.avatar || '', m.code, percent].join('|')).digest('hex').slice(0, 8);
+  const cardVersion = (m, percent) => createHash('sha256').update(['square', m.name, m.avatar || '', m.code, percent].join('|')).digest('hex').slice(0, 8);
   const photoUrl = (m, percent) => `${config.storeUrl}/apps/rewards/s/${encodeURIComponent(m.code)}.jpg?v=${cardVersion(m, percent)}`;
   const sendMails = async () => {
     if (!mailer.ready) return;
@@ -191,11 +191,11 @@ export const makeCore = (db, shopify, mailer = { ready: false }) => {
 
   /* The photo and page behind a shared link */
   const cards = new Map();
-  const card = async (m, percent, format, extra = {}) => {
-    const key = `${format}:${cardVersion(m, percent)}:${extra.title || ''}:${extra.line || ''}`;
+  const card = async (m, percent, extra = {}) => {
+    const key = `${cardVersion(m, percent)}:${extra.title || ''}:${extra.line || ''}`;
     if (!cards.has(key)) {
       if (cards.size >= 60) cards.delete(cards.keys().next().value);
-      cards.set(key, drawCard({ name: m.name, code: m.code, avatar: m.avatar, percent, host: new URL(config.storeUrl).host, ...extra }, format).catch((e) => { cards.delete(key); throw e; }));
+      cards.set(key, drawCard({ name: m.name, code: m.code, avatar: m.avatar, percent, host: new URL(config.storeUrl).host, ...extra }).catch((e) => { cards.delete(key); throw e; }));
     }
     return cards.get(key);
   };
@@ -203,12 +203,12 @@ export const makeCore = (db, shopify, mailer = { ready: false }) => {
     const [m] = await db.query('select m.* from codes c join members m on m.id=c.member_id where c.code=$1', [cleanCode(code)]);
     if (!m || m.blocked) return null;
     const percent = (await settings()).discount_percent;
-    return { name: m.name, code: m.code, percent, photo: photoUrl(m, percent), image: (format = 'wide') => card(m, percent, format) };
+    return { name: m.name, code: m.code, percent, photo: photoUrl(m, percent), image: () => card(m, percent) };
   };
   const ownCard = async (customerId, title, line) => {
     const [m] = await db.query('select * from members where customer_id=$1', [customerId]);
     if (!m) fail('Aap abhi Elvea Rewards ke member nahi hain.');
-    return card(m, (await settings()).discount_percent, 'tall', { title: text(title, 50), line: text(line, 80) });
+    return card(m, (await settings()).discount_percent, { title: text(title, 50), line: text(line, 80) });
   };
 
   let working = null;
