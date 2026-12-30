@@ -56,6 +56,7 @@ const td = (...k) => el('td', {}, ...k);
 const field = (label, input, hint) => el('label.field', {}, el('span', {}, label), input, hint ? el('small', {}, hint) : null);
 const formData = (f) => Object.fromEntries(new FormData(f));
 
+const MAIL = { waiting: 'Welcome email intezar mein', sending: 'Welcome email ja rahi hai', sent: 'Welcome email bhej di', failed: 'Welcome email nahi gayi', no_email: 'Order ke saath email nahi aayi' };
 const views = {
   members: () => {
     const all = data.members, q = find.toLowerCase();
@@ -74,11 +75,11 @@ const views = {
           const p = place.get(m.id);
           return el(`tr${m.blocked ? '.off' : ''}`, {},
             td(p === undefined ? 'Band' : m.earned > 0 && p < 3 ? el('span.medal', { title: `Rank ${p + 1}` }, ['🥇', '🥈', '🥉'][p]) : p + 1),
-            td(el('div', {}, el('strong', {}, m.name || 'Naam nahi'), el('small', {}, m.email || m.phone || `Customer ${m.id}`))),
+            td(el('div', {}, el('strong', {}, m.name || 'Naam nahi'), el('small', {}, m.email || m.phone || `Customer ${m.id}`), MAIL[m.mail_state] ? el('small', {}, MAIL[m.mail_state]) : null)),
             td(el('div', {}, el('code', {}, m.code), m.code_ready ? null : el('small.warn', { title: m.discount_error || '' }, 'Shopify mein abhi active nahi'))),
             td(num(m.earned)), td(num(m.balance)), td(num(m.orders)), td(day(m.created_at)),
             td(el('button', { type: 'button', onclick: () => editMember(m) }, 'Points / settings')));
-        }), q ? 'Is naam ya code ka koi customer nahi.' : 'Abhi koi member nahi. Pehla order paid hote hi customer yahan aa jayega.')),
+        }), q ? 'Is naam ya code ka koi customer nahi.' : 'Abhi koi member nahi. Pehla order aate hi customer yahan aa jayega.')),
     ];
   },
   redemptions: () => {
@@ -125,6 +126,12 @@ const views = {
           el('small', {}, 'Doosre option mein aik customer sab inaam le sakta hai, is liye kharcha zyada hota hai.')),
         el('label.check', {}, el('input', { type: 'checkbox', name: 'once_per_customer', checked: s.once_per_customer }), ' Har dost aik code sirf aik baar istemal kare (naye codes par)'),
         el('button.go', {}, 'Settings save karein'))),
+      el('section.narrow', {}, el('h2', {}, 'Welcome email'),
+        el('p', {}, data.mail.ready ? `Chalu hai. Har naye member ko order ke saath hi code ${data.mail.from} se jata hai.` : 'Abhi band hai. Brevo.com par muft account banayein, wahan apna email verify karein, phir API key Render ke Environment mein BREVO_API_KEY ke naam se dalein.'),
+        el('p.hint', {}, `Bheji gayin: ${num(data.mail.sent)}. Intezar mein: ${num(data.mail.waiting)}. Baghair email ke orders: ${num(data.mail.no_email)}.`),
+        data.mail.error ? el('p.warn', {}, `Aakhri masla: ${data.mail.error}`) : null,
+        data.mail.ready ? el('form.inline', { onsubmit: (e) => { e.preventDefault(); run(e.submitter, '/mail-test', formData(e.target), 'Test email bhej di'); } },
+          field('Test email', el('input', { name: 'email', type: 'email', required: true })), el('button.go', {}, 'Bhejein')) : null),
       el('section.narrow', {}, el('h2', {}, 'Shopify connection'), el('p', {}, 'Orders ki khabar app tak pohanchane ke liye. Setup ke baad aik baar dabayein.'),
         el('button', { type: 'button', onclick: (e) => run(e.target, '/connect', {}, 'Shopify connect hai') }, 'Connection check karein'),
         el('p.hint', {}, 'Pehli Elvea Rewards app ke codes aur points yahan laane ke liye. Aik se zyada baar dabane par points do baar nahi judte.'),

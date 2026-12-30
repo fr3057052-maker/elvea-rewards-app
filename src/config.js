@@ -14,6 +14,9 @@ export const config = {
   storeUrl: trim(env.STORE_URL || 'https://elvea.skin'),
   databaseUrl: (env.DATABASE_URL || '').trim(),
   adminKey: (env.ADMIN_KEY || '').trim(),
+  // Optional. Without the key everything works except the welcome email.
+  mailKey: (env.BREVO_API_KEY || '').trim(),
+  mailFrom: (env.MAIL_FROM || 'elvea.skin@gmail.com').trim(),
   port: Number(env.PORT || 3000),
   apiVersion: '2026-10',
 };

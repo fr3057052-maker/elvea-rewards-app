@@ -3,6 +3,7 @@ import { openPostgres } from './db.js';
 import { makeCore } from './core.js';
 import { makeShopify } from './shopify.js';
 import { makeApp } from './app.js';
+import { makeMailer } from './mail.js';
 
 checkConfig();
 // On the first start the database can need a moment longer than the app.
@@ -16,7 +17,7 @@ const openDb = async (tries = 12) => {
 };
 const db = await openDb();
 const shopify = makeShopify();
-const core = makeCore(db, shopify);
+const core = makeCore(db, shopify, makeMailer());
 const server = makeApp(core, shopify).listen(config.port, () => console.log(`Elvea Rewards runs on port ${config.port}`));
 
 const connect = async () => {

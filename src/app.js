@@ -33,7 +33,7 @@ export const makeApp = (core, shopify) => {
     next();
   });
   const page = file('rewards.liquid');
-  const assets = { 'rewards.js': 'text/javascript', 'rewards.css': 'text/css', 'aura.webp': 'image/webp', 'soltint.webp': 'image/webp' };
+  const assets = { 'rewards.js': 'text/javascript', 'rewards.css': 'text/css' };
   const version = createHmac('sha256', 'v').update(file('rewards.js') + file('rewards.css')).digest('hex').slice(0, 8);
   proxy.get('/', (req, res) => {
     const prefix = /^\/[\w/-]+$/.test(req.shopper.prefix) ? req.shopper.prefix : '/apps/rewards';
@@ -42,6 +42,24 @@ export const makeApp = (core, shopify) => {
   proxy.get('/:name', (req, res, next) => {
     if (!Object.hasOwn(assets, req.params.name)) return next();
     res.set('Cache-Control', 'public, max-age=86400').type(assets[req.params.name]).send(raw(req.params.name));
+  });
+  /* A shared link. Apps like WhatsApp and Facebook read the photo from here, people go on to the store with the discount applied. */
+  const safe = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  proxy.get('/s/:code', async (req, res) => {
+    const wantsPhoto = req.params.code.endsWith('.jpg');
+    const found = await core.shared(req.params.code.replace(/\.jpg$/, ''));
+    if (wantsPhoto) {
+      if (!found) return res.sendStatus(404);
+      return res.set('Cache-Control', 'public, max-age=3600').type('image/jpeg').send(await found.image('wide'));
+    }
+    if (!found) return res.redirect(`${config.storeUrl}/`);
+    const go = `/discount/${encodeURIComponent(found.code)}?redirect=/`;
+    const title = found.name ? `${found.name} ki taraf se ${found.percent}% extra off` : `Elvéa par ${found.percent}% extra off`;
+    const about = `Elvéa Skincare par code ${found.code} lagayein.`;
+    const meta = [['og:type', 'website'], ['og:site_name', 'Elvéa Skincare'], ['og:title', title], ['og:description', about], ['og:url', `${config.storeUrl}/apps/rewards/s/${encodeURIComponent(found.code)}`],
+      ['og:image', found.photo], ['og:image:secure_url', found.photo], ['og:image:type', 'image/jpeg'], ['og:image:width', '1200'], ['og:image:height', '630'], ['og:image:alt', `${title}. Code ${found.code}`]]
+      .map(([k, v]) => `<meta property="${k}" content="${safe(v)}">`).join('');
+    res.set('Cache-Control', 'public, max-age=300').type('html').send(`<!doctype html><html lang="ur-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(title)}</title><meta name="description" content="${safe(about)}"><meta name="robots" content="noindex">${meta}<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${safe(found.photo)}"><script>location.replace(${JSON.stringify(go)})</script><noscript><meta http-equiv="refresh" content="0;url=${safe(go)}"></noscript></head><body style="font-family:sans-serif;text-align:center;padding:40px 20px"><p><a href="${safe(go)}">Elvéa Skincare kholein</a></p></body></html>`);
   });
   const api = express.Router();
   api.use((req, res, next) => {
@@ -52,6 +70,7 @@ export const makeApp = (core, shopify) => {
     next();
   }, express.json({ limit: '300kb' }));
   api.get('/me', async (req, res) => res.json({ ...(await core.profile(req.shopper.customerId)), store: config.storeUrl }));
+  api.get('/card.jpg', async (req, res) => res.type('image/jpeg').send(await core.ownCard(req.shopper.customerId, req.query.title, req.query.line)));
   api.post('/profile', async (req, res) => { await core.saveProfile(req.shopper.customerId, req.body); res.json({ ok: true }); });
   api.post('/redeem', async (req, res) => { await core.redeem(req.shopper.customerId, req.body.tier, req.body); res.json({ ok: true }); });
   proxy.use('/api', api);
@@ -116,6 +135,7 @@ export const makeApp = (core, shopify) => {
   act('/connect', async () => { await shopify.ensureWebhooks(); await core.runEvents(); });
   act('/tiers', (b) => core.saveTier(b));
   act('/tiers/:id/delete', (b, p) => core.deleteTier(p.id));
+  act('/mail-test', (b) => core.testMail(b.email));
   act('/settings', (b) => core.saveSettings(b));
   app.use('/admin/api', admin);
 

@@ -25,9 +25,11 @@ const shopify = {
     { customerId: '1', name: 'Already Here', email: 'c1@x.pk', orders: 3, code: 'OLD0001', points: 100, friends: 1 },
   ],
 };
+const mails = []; let mailFails = null;
+const mailer = { ready: true, from: 'elvea.skin@gmail.com', send: async (m) => { if (mailFails) throw mailFails; mails.push(m); } };
 before(async () => {
   db = await openMemory();
-  core = makeCore(db, shopify);
+  core = makeCore(db, shopify, mailer);
   await core.syncProducts();
   server = makeApp(core, shopify).listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -217,4 +219,53 @@ test('Shopify calls use a fresh token and report refusals', async () => {
   await assert.rejects(api.createDiscount('A', 5, true), /unique/);
   assert.match(calls[0][1].body, /grant_type=client_credentials/);
   assert.equal(JSON.parse(calls[1][1].body).variables.d.customerGets.value.percentage, 0.05);
+});
+
+test('an order makes a member at once and sends one welcome email; points wait for the payment', async () => {
+  const { code } = (await me(1)).member, before = (await me(1)).earned, count = mails.length;
+  const o = order(201, 21, code, [[1, 1]], { financial_status: 'pending' });
+  await send('orders/create', o);
+  const p = await me(21);
+  assert.equal(p.member.code_ready, true);
+  assert.equal(discounts.get(p.member.code), 5);
+  assert.equal((await me(1)).earned, before);
+  assert.equal(mails.length, count + 1);
+  const mail = mails.at(-1);
+  assert.equal(mail.to, 'c21@x.pk');
+  assert.ok(mail.html.includes(p.member.code) && mail.text.includes(p.member.code) && mail.html.includes('https://elvea.skin/apps/rewards'));
+  await send('orders/paid', o); await send('orders/create', order(202, 21));
+  assert.equal(mails.length, count + 1);
+  assert.equal((await me(1)).earned, before + 225);
+});
+test('a failed email is tried again, a name cannot add HTML, and no email address means no email', async () => {
+  const count = mails.length;
+  mailFails = new Error('down');
+  await send('orders/create', order(203, 22, null, [[1, 1]], { customer: { id: 22, first_name: '<b>Eve</b>' } }));
+  assert.equal(mails.length, count);
+  mailFails = null;
+  await core.runEvents();
+  assert.equal(mails.length, count + 1);
+  assert.ok(!mails.at(-1).html.includes('<b>Eve'));
+  await send('orders/create', order(204, 23, null, [[1, 1]], { email: '' }));
+  assert.equal(mails.length, count + 1);
+  assert.equal((await core.overview()).members.find((m) => m.code === undefined || m.mail_state === 'no_email').mail_state, 'no_email');
+  await send('orders/create', order(205, 24, null, [[1, 1]], { cancelled_at: 'x' }));
+  assert.equal((await me(24)).member, null);
+});
+test('a shared link carries the member photo and leads to the discount', async () => {
+  const { code } = (await me(21)).member;
+  const page = await proxied(`/s/${code}`, '');
+  const html = await page.text();
+  assert.equal(page.status, 200);
+  const photo = html.match(/og:image" content="([^"]+)"/)[1];
+  assert.match(photo, new RegExp(`apps&?/?.*${code}`.replace('apps&?/?.*', '.*')));
+  assert.ok(html.includes(`/discount/${code}`));
+  const img = await proxied(`/s/${code}.jpg`, '');
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  const bytes = Buffer.from(await img.arrayBuffer());
+  assert.ok(bytes[0] === 0xff && bytes.length > 20000 && bytes.length < 600000);
+  assert.equal((await proxied('/s/NOPE123.jpg', '')).status, 404);
+  assert.equal((await fetch(`${url}/proxy/s/${code}.jpg`)).status, 401);
+  assert.equal((await proxied('/api/card.jpg', '')).status, 401);
+  assert.equal((await proxied('/api/card.jpg', '21')).headers.get('content-type'), 'image/jpeg');
 });

@@ -15,6 +15,10 @@ create table if not exists members (
   created_at timestamptz not null default now()
 );
 alter table members add column if not exists old_friends int not null default 0;
+-- none: no welcome email. waiting, sending, sent, failed, no_email: where the welcome email is.
+alter table members add column if not exists mail_state text not null default 'none';
+alter table members add column if not exists mail_tries int not null default 0;
+alter table members add column if not exists mail_error text;
 create table if not exists codes (code text primary key, member_id int not null references members(id), created_at timestamptz not null default now());
 create table if not exists ledger (
   id serial primary key,

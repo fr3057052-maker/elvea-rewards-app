@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "description": "Elvea Rewards: referral codes, points, prizes and redemptions for a Shopify store",
-  "engines": { "node": ">=20.12" },
+  "engines": {
+    "node": ">=20.12"
+  },
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "express": "^5.1.0",
     "pg": "^8.13.0"
   },

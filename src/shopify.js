@@ -144,7 +144,7 @@ export const makeShopify = (doFetch = fetch) => {
       for (const w of have.webhookSubscriptions.nodes) {
         if (w.uri.startsWith(`${uri}/`)) await gql('mutation($id: ID!) { webhookSubscriptionDelete(id: $id) { userErrors { message } } }', { id: w.id });
       }
-      for (const topic of ['ORDERS_PAID', 'ORDERS_CANCELLED', 'REFUNDS_CREATE']) {
+      for (const topic of ['ORDERS_CREATE', 'ORDERS_PAID', 'ORDERS_CANCELLED', 'REFUNDS_CREATE']) {
         if (have.webhookSubscriptions.nodes.some((w) => w.topic === topic && w.uri === uri)) continue;
         const data = await gql(`mutation($topic: WebhookSubscriptionTopic!, $w: WebhookSubscriptionInput!) {
           webhookSubscriptionCreate(topic: $topic, webhookSubscription: $w) { userErrors { message } } }`, { topic, w: { uri } });
