@@ -1,5 +1,8 @@
 // The rules of Elvea Rewards. No web code here, so everything can be tested on its own.
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
+import { drawCard } from './card.js';
+import { config } from './config.js';
+import { welcome } from './mail.js';
 
 export class UserError extends Error {}
 const fail = (message) => { throw new UserError(message); };
@@ -12,7 +15,7 @@ const whole = (v, name, min, max) => {
 };
 const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-export const makeCore = (db, shopify) => {
+export const makeCore = (db, shopify, mailer = { ready: false }) => {
   const settings = async (q = db) => Object.fromEntries((await q.query('select key,value from settings')).map((r) => [r.key, r.value]));
 
   /* Points. "earned" decides the rank and never drops when a prize is redeemed. "balance" is what can be spent. */
@@ -31,13 +34,13 @@ export const makeCore = (db, shopify) => {
     }
     throw new Error('Could not make a free code');
   };
-  const join = async (q, { customerId, name = '', email = '', phone = '', code = '' }) => {
+  const join = async (q, { customerId, name = '', email = '', phone = '', code = '', welcome = false }) => {
     const old = (await q.query('select * from members where customer_id=$1', [customerId]))[0];
     if (old) return { member: old, isNew: false };
     const finalCode = code || await freeCode(q, name);
     const [member] = await q.query(
-      `insert into members(customer_id,name,email,phone,code) values($1,$2,$3,$4,$5) on conflict (customer_id) do nothing returning *`,
-      [customerId, text(name, 60), text(email, 200).toLowerCase(), text(phone, 30), finalCode]);
+      `insert into members(customer_id,name,email,phone,code,mail_state) values($1,$2,$3,$4,$5,$6) on conflict (customer_id) do nothing returning *`,
+      [customerId, text(name, 60), text(email, 200).toLowerCase(), text(phone, 30), finalCode, !welcome ? 'none' : email ? 'waiting' : 'no_email']);
     if (!member) return join(q, { customerId });
     await q.query('insert into codes(code,member_id) values($1,$2)', [finalCode, member.id]);
     return { member, isNew: true };
@@ -64,6 +67,23 @@ export const makeCore = (db, shopify) => {
   /* Shopify events */
   const pointsFor = (product, s) => product?.points ?? Math.round(((product?.price || 0) * s.points_percent) / 100);
   const digits = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+
+  /* Whoever orders becomes a member straight away, with a working code and a welcome email. Points still wait for a payment. */
+  const joinBuyer = async (q, order) => {
+    if (!order.customer?.id || !(order.line_items || []).some((l) => l.product_id)) return null;
+    const c = order.customer;
+    const email = String(order.email || order.contact_email || c.email || '').toLowerCase();
+    const name = [c.first_name, c.last_name].filter(Boolean).join(' ') || [order.shipping_address?.first_name, order.shipping_address?.last_name].filter(Boolean).join(' ');
+    const { member, isNew } = await join(q, { customerId: String(c.id), name, email, phone: c.phone || order.phone || order.shipping_address?.phone || '', welcome: true });
+    // The first order may have come without an email address, and a later one with it.
+    if (!isNew && !member.email && email) await q.query("update members set email=$2, mail_state=case when mail_state='no_email' then 'waiting' else mail_state end where id=$1", [member.id, email]);
+    return member.id;
+  };
+  const orderPlaced = async (order) => {
+    if (order.cancelled_at) return;
+    const id = await db.tx((q) => joinBuyer(q, order));
+    if (id) await activateCode(id);
+  };
 
   const orderPaid = async (order) => {
     const orderId = String(order.id);
@@ -101,11 +121,8 @@ export const makeCore = (db, shopify) => {
         if (points) await addPoints(q, referrer.id, 'referral', points, { ref: `order:${orderId}`, orderId, note: `Order ${order.name || orderId}` });
       }
 
-      // The buyer becomes a member once the first product is paid for.
-      if (!customerId || !lines.length) return null;
-      const c = order.customer;
-      const name = [c.first_name, c.last_name].filter(Boolean).join(' ');
-      return (await join(q, { customerId, name, email: buyerEmail, phone: c.phone || order.phone || order.shipping_address?.phone || '' })).member.id;
+      // Normally the buyer joined when the order was placed. This covers orders from before that.
+      return joinBuyer(q, order);
     });
     if (joined) await activateCode(joined);
   };
@@ -138,11 +155,62 @@ export const makeCore = (db, shopify) => {
     await takeBack(q, String(order.id), null, `cancel:${order.id}`, 'Cancel, order');
   });
 
-  const handlers = { 'orders/paid': orderPaid, 'orders/cancelled': cancelled, 'refunds/create': refunded };
+  const handlers = { 'orders/create': orderPlaced, 'orders/paid': orderPaid, 'orders/cancelled': cancelled, 'refunds/create': refunded };
   const saveEvent = async (id, topic, payload) => {
     if (!handlers[topic]) return;
     await db.query('insert into events(id,topic,payload) values($1,$2,$3::jsonb) on conflict do nothing', [id, topic, JSON.stringify(payload)]);
   };
+  /* Welcome emails. Each one is claimed first, so it cannot go out twice. */
+  const cardVersion = (m, percent) => createHash('sha256').update([m.name, m.avatar || '', m.code, percent].join('|')).digest('hex').slice(0, 8);
+  const photoUrl = (m, percent) => `${config.storeUrl}/apps/rewards/s/${encodeURIComponent(m.code)}.jpg?v=${cardVersion(m, percent)}`;
+  const sendMails = async () => {
+    if (!mailer.ready) return;
+    const percent = (await settings()).discount_percent;
+    for (let i = 0; i < 25; i++) {
+      const [m] = await db.query(`update members set mail_state='sending' where id=(select id from members where mail_state='waiting' and email<>'' and discount_id is not null and not blocked
+        and created_at > now() - interval '30 days' order by mail_tries, id limit 1 for update skip locked) returning *`);
+      if (!m) return;
+      try {
+        await mailer.send({ to: m.email, name: m.name, ...welcome({ ...m, percent, photo: photoUrl(m, percent) }) });
+        await db.query("update members set mail_state='sent', mail_error=null where id=$1", [m.id]);
+      } catch (e) {
+        const tries = m.mail_tries + (e.setup ? 0 : 1);
+        await db.query('update members set mail_state=$2, mail_tries=$3, mail_error=$4 where id=$1', [m.id, tries >= 8 ? 'failed' : 'waiting', tries, String(e.message).slice(0, 300)]);
+        console.error('Welcome email will be tried again:', e.message);
+        return;
+      }
+    }
+  };
+  const testMail = async (to) => {
+    const mail = text(to, 200).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) fail('Sahi email likhein.');
+    const percent = (await settings()).discount_percent;
+    const m = (await db.query('select * from members where not blocked order by (email=$1) desc, id limit 1', [mail]))[0] || { name: 'Ayesha', code: 'AYESHA5' };
+    try { await mailer.send({ to: mail, name: m.name, ...welcome({ ...m, email: mail, percent, photo: photoUrl(m, percent) }) }); } catch (e) { fail(e.message); }
+  };
+
+  /* The photo and page behind a shared link */
+  const cards = new Map();
+  const card = async (m, percent, format, extra = {}) => {
+    const key = `${format}:${cardVersion(m, percent)}:${extra.title || ''}:${extra.line || ''}`;
+    if (!cards.has(key)) {
+      if (cards.size >= 60) cards.delete(cards.keys().next().value);
+      cards.set(key, drawCard({ name: m.name, code: m.code, avatar: m.avatar, percent, host: new URL(config.storeUrl).host, ...extra }, format).catch((e) => { cards.delete(key); throw e; }));
+    }
+    return cards.get(key);
+  };
+  const shared = async (code) => {
+    const [m] = await db.query('select m.* from codes c join members m on m.id=c.member_id where c.code=$1', [cleanCode(code)]);
+    if (!m || m.blocked) return null;
+    const percent = (await settings()).discount_percent;
+    return { name: m.name, code: m.code, percent, photo: photoUrl(m, percent), image: (format = 'wide') => card(m, percent, format) };
+  };
+  const ownCard = async (customerId, title, line) => {
+    const [m] = await db.query('select * from members where customer_id=$1', [customerId]);
+    if (!m) fail('Aap abhi Elvea Rewards ke member nahi hain.');
+    return card(m, (await settings()).discount_percent, 'tall', { title: text(title, 50), line: text(line, 80) });
+  };
+
   let working = null;
   const runEvents = () => {
     working ??= (async () => {
@@ -158,6 +226,7 @@ export const makeCore = (db, shopify) => {
         }
       }
       for (const m of await db.query('select id from members where discount_id is null and not blocked limit 20')) await activateCode(m.id);
+      await sendMails();
     })().finally(() => { working = null; });
     return working;
   };
@@ -212,7 +281,7 @@ export const makeCore = (db, shopify) => {
     const [{ members }] = await db.query('select count(*)::int members from members where not blocked');
     const [{ friends }] = await db.query(`select count(*)::int friends from (select order_id from ledger where member_id=$1 and order_id is not null group by order_id having sum(points)>0) x`, [member.id]);
     const history = await db.query('select kind,points,note,created_at from ledger where member_id=$1 order by id desc limit 30', [member.id]);
-    return { ...state, friends: friends + fresh.old_friends, history, members, rank: place?.rank ?? null, member: { name: fresh.name, code: fresh.code, code_ready: Boolean(fresh.discount_id), avatar: fresh.avatar, blocked: fresh.blocked } };
+    return { ...state, friends: friends + fresh.old_friends, history, members, rank: place?.rank ?? null, member: { name: fresh.name, code: fresh.code, code_ready: Boolean(fresh.discount_id), avatar: fresh.avatar, blocked: fresh.blocked, card: cardVersion(fresh, state.percent) } };
   };
   const saveProfile = async (customerId, { name, avatar }) => {
     if (name !== undefined) {
@@ -266,7 +335,7 @@ export const makeCore = (db, shopify) => {
   };
   const overview = async () => {
     const s = await settings();
-    const members = await db.query(`select m.id, m.name, m.email, m.phone, m.code, m.discount_id is not null code_ready, m.discount_error, m.avatar, m.blocked, m.created_at,
+    const members = await db.query(`select m.id, m.name, m.email, m.phone, m.code, m.discount_id is not null code_ready, m.discount_error, m.avatar, m.blocked, m.created_at, m.mail_state,
       coalesce(sum(l.points),0)::int balance, coalesce(sum(l.points) filter (where l.kind not in ('redeem','redeem_back')),0)::int earned,
       (count(distinct l.order_id) + m.old_friends)::int orders
       from members m left join ledger l on l.member_id=m.id group by m.id order by m.blocked, earned desc, m.id`);
@@ -274,7 +343,9 @@ export const makeCore = (db, shopify) => {
     const products = (await db.query('select * from products where active order by title')).map((p) => ({ ...p, automatic: p.points === null, value: pointsFor(p, s) }));
     const problems = await db.query('select id,topic,error,attempts,created_at from events where not done and attempts>0 and error<>$1 order by created_at desc limit 20', [NOT_YET]);
     delete s.tiers_seeded;
-    return { settings: s, members, redemptions, products, tiers: await db.query('select * from tiers order by points,id'), problems };
+    return { settings: s, members, redemptions, products, tiers: await db.query('select * from tiers order by points,id'), problems,
+      mail: { ready: mailer.ready, from: mailer.from, ...(await db.query(`select count(*) filter (where mail_state='sent')::int sent, count(*) filter (where mail_state in ('waiting','sending') and created_at > now() - interval '30 days')::int waiting,
+        count(*) filter (where mail_state='no_email')::int no_email, max(mail_error) filter (where mail_state in ('waiting','failed')) error from members`))[0] } };
   };
   const assign = async ({ email, code }) => {
     const mail = text(email, 200).toLowerCase();
@@ -343,5 +414,5 @@ export const makeCore = (db, shopify) => {
     for (const [k, value] of Object.entries(next)) await db.query('update settings set value=$2::jsonb where key=$1', [k, JSON.stringify(value)]);
   };
 
-  return { settings, orderPaid, refunded, cancelled, saveEvent, runEvents, activateCode, profile, saveProfile, redeem, closeRedemption, syncProducts, importOld, overview, assign, adjust, setBlocked, saveProduct, saveTier, deleteTier, saveSettings };
+  return { settings, shared, ownCard, testMail, sendMails, orderPlaced, orderPaid, refunded, cancelled, saveEvent, runEvents, activateCode, profile, saveProfile, redeem, closeRedemption, syncProducts, importOld, overview, assign, adjust, setBlocked, saveProduct, saveTier, deleteTier, saveSettings };
 };

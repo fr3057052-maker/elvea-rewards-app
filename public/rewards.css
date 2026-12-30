@@ -38,6 +38,9 @@
 .er-copy strong{font-weight:600;font-size:19.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:all}
 .er-copy .er-btn{grid-column:2;grid-row:1/3}
 .er-copies+p{margin-bottom:32px}
+.er-post{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center}
+.er-post img{display:block;width:100%;height:auto;border-radius:10px;background:var(--ink)}
+.er-post .er-share{margin-top:14px}.er-post .er-share .er-btn{flex:1 1 100%}
 .er-share{display:flex;flex-wrap:wrap;gap:9.6px}
 .er-chip{display:inline-flex;align-items:center;min-height:44.8px;padding:0 18.4px;border:1.5px solid var(--ink);border-radius:99px;background:none;text-decoration:none;color:var(--ink);font-weight:500}
 .er-chip:hover{background:var(--ink);color:#fff!important}
@@ -77,6 +80,7 @@
 .er-toast{position:fixed;z-index:60;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:#fff;padding:12.8px 20.8px!important;border-radius:99px;opacity:0;transform:translateY(20px);transition:.25s;pointer-events:none;width:max-content;max-width:90vw;text-align:center}
 .er-toast.is-on{opacity:1;transform:none}
 @media(max-width:760px){
+  .er-post{grid-template-columns:minmax(0,1fr)}
   .er-head{grid-template-columns:auto 1fr}.er-stats{grid-column:1/-1;justify-content:space-between;padding-top:16px;border-top:1px solid var(--line)}
   .er-mid{width:72px;height:72px;font-size:32px}
   .er-copies{grid-template-columns:minmax(0,1fr)}

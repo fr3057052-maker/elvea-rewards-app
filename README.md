@@ -59,9 +59,20 @@ Dev Dashboard mein app > **Versions > Create version**:
 5. Us ka code laga kar doosre account se order karein aur paid karein. Points check karein.
 6. Theme editor mein **Theme settings > Elvea Rewards** on karein.
 
+## Welcome email (Brevo)
+
+1. [brevo.com](https://www.brevo.com) par muft account banayein. Muft plan mein 300 emails rozana hain.
+2. **Senders** mein `elvea.skin@gmail.com` add kar ke verify karein.
+3. **SMTP & API > API keys** se nayi key banayein.
+4. Render mein **elvea-rewards-app-1 > Environment** par `BREVO_API_KEY` ke naam se key dalein aur save karein. Key kisi ko na bhejein.
+5. Admin dashboard mein **Settings > Welcome email** se test email bhejein.
+
+Key ke baghair baqi sab chalta hai. Jo members is dauran banein, un ki email 30 din tak intezar karti hai aur key lagte hi chali jati hai.
+
 ## App kaise kaam karti hai
 
-- **Member:** order paid hote hi. COD order mein payment milne par Shopify mein **Mark as paid** karna zaroori hai. Us se pehle code aur points nahi milte.
+- **Member:** order aate hi. Code usi waqt ban jata hai aur welcome email chali jati hai. Points dost ki payment confirm hone par milte hain, is liye COD order ko Shopify mein **Mark as paid** karna zaroori hai.
+- **Share photo:** har member ke link (`/apps/rewards/s/CODE`) ke saath aik photo jati hai: sab products, member ki tasveer, naam aur code. Link se aane wale par discount khud lagta hai. Yeh naam aur tasveer har us shakhs ko nazar aati hai jis ke paas link ho.
 - **Points:** har product ke points admin set karta hai. Khali ho to qeemat ka 10%.
 - **Apna code:** apne hi order par points nahi milte. Discount phir bhi lagta hai, kyun ke Shopify isay rok nahi sakta.
 - **Wapsi ya cancel:** us order ke points khud kat jate hain. Inaam bhejne se pehle dekh lein ke dost ke orders wapas to nahi aaye.
